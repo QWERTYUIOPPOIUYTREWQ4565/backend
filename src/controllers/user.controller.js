@@ -1,12 +1,74 @@
 import { asyncHandler } from "../utils/asyncHandler.js";
-
+import { ApiError } from "../utils/ApiError.js";   // to validate
+import { User } from "../models/user.model.js"   // to check if the user already exists as user is made with mongoose and can directly talk with the db
+import {uploadOnCloudinary} from "../utils/cloudinary.js"
+import { ApiResponse } from "../utils/ApiResponse.js";
 
 const registerUser = asyncHandler( async (req, res) => {
-    res.status(200).json({
-        message: "chai aur code"
-    })
-})
+    // get user details from frontend
+    // validation -not empty
+    // check if user already exists: username, email
+    // check for images, check for avatar
+    // upload them to cloudinary, avatar(ek baar avatar check kr lena kyuki woh ek required field h)
+    // create user object - create entry in db
+    // remove password and refresh token field from response
+    // check for user creation
+    // return res 
 
+
+    const {fullName, email, username, password } = req.body
+    console.log("email: ", email);
+
+    if(
+        [fullName, email, username, password].some((field) => foeld?.trim() === "")
+
+    ) {
+        throw new ApiError(400,"All fields are required")
+    }
+
+    const existedUser = User.findOne({
+        $or: [{ username },  { email }]
+    })
+    if(existedUser) {
+        throw new ApiError(409, "User with email or username already exists")
+    }
+
+const avatarLocalPath = req.files?.avatar[0]?.path;
+const coverImageLocalPath = req.files?.coverImage[0]?.path;
+
+if (!avatarLocalPath) {
+    throw new ApiError(400,"Avatar file is required")
+}
+
+    const avatar = await uploadOnCloudinary(avatarLocalPath)
+    const coverImage = await uploadOnCloudinary(coverImageLocalPath)
+
+    if( !avatar ) {
+        throw new ApiError(400,"Avatar file is required")
+    }
+
+    const user = User.create({
+        fullName,
+        avatar: avatar.url,
+        coverImage: coverImage?.url || "", // humne yeh check nahi kiya tha ki coverImage exist karta hai ya nahi toh ? ke saath proceed karo aur || lagao
+        email,
+        password,
+        username: username.toLowerCase()
+    })
+
+    const createdUser = await User.findById(user._id).select(
+        "-password -refreshToken"
+    ) // yeh check karne ke liye ki user bana hai ya nahi (mongodb har entry ke saath ek unique id banata hai isliye _id use kiya gya hai check karne ke liye)
+      // .select use kar ke hum "-" use karke password aur refreshToken ko delete kar dete h
+
+    if (!createdUser) {
+        throw new ApiError(500, "Something went wrong while registering the user.")
+    }
+    return res.status(201).json(
+        new ApiResponse(200, createdUser, "User registered Successfully")
+    )
+
+    })
 export { 
     registerUser,
 }
